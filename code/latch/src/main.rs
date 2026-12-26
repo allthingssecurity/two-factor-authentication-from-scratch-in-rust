@@ -1,5 +1,6 @@
 //! `latch`: a small login page with a second lock.
 #![allow(dead_code)] // some parts are waiting for a later chapter
+mod answer;
 mod backup;
 mod code;
 mod door;
@@ -55,6 +56,9 @@ fn main() {
                 println!("the third: {}", if good { "good" } else { "no" });
             }
             println!("{} are left", backup.left());
+        }
+        ["answer", question, address] => {
+            println!("{}", answer::answer(b"tomato", question, address));
         }
         _ => {
             println!("I don't know this command. The chapters show how");
