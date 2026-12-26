@@ -4,8 +4,10 @@ mod answer;
 mod backup;
 mod code;
 mod door;
+mod http;
 mod mark;
 mod number;
+mod passkey;
 mod ring;
 mod sha1;
 mod sha256;
@@ -19,6 +21,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn unhex(text: &str) -> Option<Vec<u8>> {
+    let two = |i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok();
+    (0..text.len()).step_by(2).map(two).collect()
 }
 
 /// Seconds since the first of January 1970.
@@ -69,6 +76,7 @@ fn main() {
             sign(number(secret), number(once), number(print));
         }
         ["letter", file] => letter(file),
+        ["passkey"] => passkey_page(),
         _ => {
             println!("I don't know this command. The chapters show how");
             println!("each one is written.");
@@ -81,6 +89,13 @@ fn number(word: &str) -> u64 {
         eprintln!("{word} is not a number");
         std::process::exit(1)
     })
+}
+
+fn stop_on(result: std::io::Result<()>) {
+    if let Err(error) = result {
+        eprintln!("this didn't work: {error}");
+        std::process::exit(1);
+    }
 }
 
 fn secret_from(text: &str) -> Vec<u8> {
@@ -165,3 +180,24 @@ fn letter(file: &str) {
     let fits = signed.is_some_and(|s| Ring::large().check(public, &print, s));
     println!("{}", if fits { "Clara signed this" } else { "no" });
 }
+
+/// Chapter 9: two buttons and nothing else.
+fn passkey_page() {
+    let mut passkeys = passkey::Passkeys::default();
+    stop_on(http::serve(|request| {
+        let now = now();
+        let answer = match request.path.as_str() {
+            "GET /" => return http::page(http::html(BUTTONS)),
+            "POST /question" => return http::page(passkeys.question(now)),
+            "POST /make" => passkeys.make(&request.fields, now),
+            "POST /use" => passkeys.check(&request.fields, now),
+            _ => Err("there is no such page"),
+        };
+        let said = answer.map_or_else(|why| why, |()| "good");
+        println!("{}: {said}", request.path);
+        http::page(said)
+    }));
+}
+
+const BUTTONS: &str = "<button onclick='show(makePasskey)'>Make a passkey\
+</button> <button onclick='show(usePasskey)'>Use it</button>";
