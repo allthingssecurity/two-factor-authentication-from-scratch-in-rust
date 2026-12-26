@@ -1,5 +1,4 @@
 //! `latch`: a small login page with a second lock.
-#![allow(dead_code)] // some parts are waiting for a later chapter
 mod answer;
 mod backup;
 mod code;
@@ -8,9 +7,11 @@ mod http;
 mod mark;
 mod number;
 mod passkey;
+mod password;
 mod ring;
 mod sha1;
 mod sha256;
+mod shop;
 mod signs;
 mod square;
 
@@ -77,6 +78,10 @@ fn main() {
         }
         ["letter", file] => letter(file),
         ["passkey"] => passkey_page(),
+        ["shop"] => {
+            let mut shop = shop::Shop::default();
+            stop_on(http::serve(|request| shop.answer(request)));
+        }
         _ => {
             println!("I don't know this command. The chapters show how");
             println!("each one is written.");
