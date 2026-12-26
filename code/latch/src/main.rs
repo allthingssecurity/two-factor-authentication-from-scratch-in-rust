@@ -5,6 +5,7 @@ mod code;
 mod door;
 mod mark;
 mod sha1;
+mod sha256;
 mod signs;
 mod square;
 
@@ -46,6 +47,15 @@ fn main() {
             println!("{}", signs::write(&secret, signs::FOR_PEOPLE));
         }
         ["door"] => evening(),
+        ["backup"] => {
+            let (codes, mut backup) = backup::Backup::new();
+            println!("{}", codes.join("\n"));
+            for _ in 0..2 {
+                let good = backup.spend(&codes[2]);
+                println!("the third: {}", if good { "good" } else { "no" });
+            }
+            println!("{} are left", backup.left());
+        }
         _ => {
             println!("I don't know this command. The chapters show how");
             println!("each one is written.");
