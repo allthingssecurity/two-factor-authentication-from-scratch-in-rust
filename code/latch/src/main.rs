@@ -1,10 +1,22 @@
 //! `latch`: a small login page with a second lock.
 #![allow(dead_code)] // some parts are waiting for a later chapter
+mod code;
 mod mark;
 mod sha1;
+mod signs;
+
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Seconds since the first of January 1970.
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
 }
 
 fn main() {
@@ -18,9 +30,31 @@ fn main() {
                 mark::mark(sha1::sha1, secret.as_bytes(), text.as_bytes());
             println!("{}", hex(&mark));
         }
+        ["code", secret] => show_code(secret, now()),
+        ["code", secret, "at", time] => show_code(secret, number(time)),
         _ => {
             println!("I don't know this command. The chapters show how");
             println!("each one is written.");
         }
     }
+}
+
+fn number(word: &str) -> u64 {
+    word.parse().unwrap_or_else(|_| {
+        eprintln!("{word} is not a number");
+        std::process::exit(1)
+    })
+}
+
+fn secret_from(text: &str) -> Vec<u8> {
+    signs::read(text).unwrap_or_else(|| {
+        eprintln!("a secret has only the letters A to Z and 2 to 7");
+        std::process::exit(1)
+    })
+}
+
+fn show_code(secret: &str, time: u64) {
+    let code = code::code(&secret_from(secret), time / code::STEP);
+    let left = code::STEP - time % code::STEP;
+    println!("{code:06}, good for {left} more seconds");
 }
