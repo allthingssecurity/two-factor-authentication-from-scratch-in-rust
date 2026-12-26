@@ -1,9 +1,11 @@
 //! `latch`: a small login page with a second lock.
 #![allow(dead_code)] // some parts are waiting for a later chapter
+mod backup;
 mod code;
 mod mark;
 mod sha1;
 mod signs;
+mod square;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -32,6 +34,15 @@ fn main() {
         }
         ["code", secret] => show_code(secret, now()),
         ["code", secret, "at", time] => show_code(secret, number(time)),
+        ["square", secret] => {
+            let text = square::address("clara", secret);
+            print!("{}", square::draw(&square::square(&text)));
+            println!("{text}");
+        }
+        ["secret"] => {
+            let secret = backup::chance::<20>();
+            println!("{}", signs::write(&secret, signs::FOR_PEOPLE));
+        }
         _ => {
             println!("I don't know this command. The chapters show how");
             println!("each one is written.");
