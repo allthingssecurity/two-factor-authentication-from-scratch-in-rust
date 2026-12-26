@@ -5,12 +5,16 @@ mod backup;
 mod code;
 mod door;
 mod mark;
+mod number;
+mod ring;
 mod sha1;
 mod sha256;
 mod signs;
 mod square;
 
 use door::{Answer, Door};
+use number::{from_bytes, small};
+use ring::Ring;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn hex(bytes: &[u8]) -> String {
@@ -60,6 +64,11 @@ fn main() {
         ["answer", question, address] => {
             println!("{}", answer::answer(b"tomato", question, address));
         }
+        ["ring"] => places(),
+        ["ring", "sign", secret, once, print] => {
+            sign(number(secret), number(once), number(print));
+        }
+        ["letter", file] => letter(file),
         _ => {
             println!("I don't know this command. The chapters show how");
             println!("each one is written.");
@@ -115,4 +124,44 @@ fn evening() {
     knock(110, "and guesses again", 777_777);
     knock(135, "and again", 888_888);
     knock(140, "and again", 999_999);
+}
+
+fn show(point: ring::Point) -> String {
+    point.map_or("the beginning".to_string(), |(x, y)| {
+        format!("({}, {})", x[0], y[0])
+    })
+}
+
+fn places() {
+    let ring = Ring::small();
+    for steps in 1..=19 {
+        let place = ring.walk(&small(steps), ring.step);
+        println!("{steps:2} steps: {}", show(place));
+    }
+}
+
+fn sign(secret: u64, once: u64, print: u64) {
+    let ring = Ring::small();
+    let public = ring.walk(&small(secret), ring.step);
+    let signed = ring.sign(secret, once, print);
+    println!("public key: {}", show(public));
+    println!("signature:  {} and {}", signed.0[0], signed.1[0]);
+    for other in [print, print + 1, print + 2] {
+        let fits = ring.check(public, &small(other), signed);
+        println!("fingerprint {other}: {}", if fits { "fits" } else { "no" });
+    }
+}
+
+fn letter(file: &str) {
+    let read = |name: &str| {
+        std::fs::read(format!("letter/{name}")).unwrap_or_else(|error| {
+            eprintln!("letter/{name}: {error}");
+            std::process::exit(1)
+        })
+    };
+    let print = from_bytes(&sha256::sha256(&read(file)));
+    let public = ring::public_key(&read("clara.pub")).flatten();
+    let signed = ring::unpack(&read("letter.sig"));
+    let fits = signed.is_some_and(|s| Ring::large().check(public, &print, s));
+    println!("{}", if fits { "Clara signed this" } else { "no" });
 }
